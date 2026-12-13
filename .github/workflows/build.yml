@@ -56,8 +56,8 @@ jobs:
           grep -qx 'COPY --from=builder-two /calcom ./' "$f" || { echo "COPY-Zeile nicht gefunden – Dockerfile prüfen"; exit 1; }
           sed -i 's/^FROM node:22 AS runner$/FROM node:22-slim AS runner/' "$f"
           sed -i 's/apt-get install -y --no-install-recommends netcat-openbsd wget/apt-get install -y --no-install-recommends netcat-openbsd wget openssl ca-certificates/' "$f"
-          # Seit 13.12.2026: App-Ordner gehört dem Benutzer node (UID 1000), der Container läuft ohne root.
-          sed -i 's|^COPY --from=builder-two /calcom ./$|COPY --chown=node:node --from=builder-two /calcom ./\nRUN rm -rf node_modules/@depot\nUSER node|' "$f"
+          # Seit 13.12.2026: App-Ordner (Inhalt per --chown, der Ordner selbst per chown, z. B. für .turbo) gehört dem Benutzer node (UID 1000), der Container läuft ohne root.
+          sed -i 's|^COPY --from=builder-two /calcom ./$|COPY --chown=node:node --from=builder-two /calcom ./\nRUN rm -rf node_modules/@depot \&\& chown node:node /calcom\nUSER node|' "$f"
           if sed -n '/^USER node$/,$p' "$f" | grep -q '^RUN '; then echo "RUN nach USER node – Dockerfile prüfen"; exit 1; fi
           sed -n '/AS runner/,$p' "$f"
 
