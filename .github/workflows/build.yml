@@ -45,8 +45,22 @@ jobs:
           sed -i 's/timeFormat={props.attendee?.timeFormat}/timeFormat={props.attendee?.timeFormat ?? props.calEvent.organizer?.timeFormat}/' "$f"
           grep -n 'timeFormat=' "$f"
 
+      - name: "HANOBOT-Anpassung: schlankes Laufzeit-Image (weniger Angriffsfläche)"
+        run: |
+          # Laufzeit-Stufe auf node:22-slim statt node:22 (ohne Compiler, ImageMagick, Dev-Bibliotheken).
+          # openssl und ca-certificates braucht Prisma; netcat-openbsd und wget wie im Original.
+          # Die depot-CLI ist nur ein Build-Werkzeug und wird im Laufzeit-Image entfernt.
+          f=Dockerfile
+          grep -qx 'FROM node:22 AS runner' "$f" || { echo "Runner-Stufe nicht gefunden – Dockerfile prüfen"; exit 1; }
+          grep -q 'apt-get install -y --no-install-recommends netcat-openbsd wget' "$f" || { echo "apt-Zeile nicht gefunden – Dockerfile prüfen"; exit 1; }
+          grep -qx 'COPY --from=builder-two /calcom ./' "$f" || { echo "COPY-Zeile nicht gefunden – Dockerfile prüfen"; exit 1; }
+          sed -i 's/^FROM node:22 AS runner$/FROM node:22-slim AS runner/' "$f"
+          sed -i 's/apt-get install -y --no-install-recommends netcat-openbsd wget/apt-get install -y --no-install-recommends netcat-openbsd wget openssl ca-certificates/' "$f"
+          sed -i 's|^COPY --from=builder-two /calcom ./$|COPY --from=builder-two /calcom ./\nRUN rm -rf node_modules/@depot|' "$f"
+          sed -n '/AS runner/,$p' "$f"
+
       - id: v
-        run: echo "tag=$(date +%Y%m%d)-$(git rev-parse --short HEAD)-hb" >> "$GITHUB_OUTPUT"
+        run: echo "tag=$(date +%Y%m%d)-$(git rev-parse --short HEAD)-hb-slim" >> "$GITHUB_OUTPUT"
 
       - uses: docker/login-action@v3
         with:
